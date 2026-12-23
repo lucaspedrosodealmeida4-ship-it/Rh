@@ -3,7 +3,9 @@ package com.chessai
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.webkit.JavascriptInterface
@@ -14,6 +16,7 @@ import android.widget.Toast
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private val captureRequestCode = 7401
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,6 +62,42 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun hasOverlayPermission(): Boolean = Settings.canDrawOverlays(this@MainActivity)
+
+        @JavascriptInterface
+        fun requestScreenCapture(): String {
+            runOnUiThread {
+                val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                startActivityForResult(manager.createScreenCaptureIntent(), captureRequestCode)
+            }
+            return "requested"
+        }
+
+        @JavascriptInterface
+        fun stopScreenCapture(): String {
+            runOnUiThread {
+                val stop = Intent(this@MainActivity, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP)
+                startService(stop)
+            }
+            return "stopping"
+        }
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == captureRequestCode) {
+            if (resultCode == RESULT_OK && data != null) {
+                val service = Intent(this, ScreenCaptureService::class.java).apply {
+                    putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+                    putExtra(ScreenCaptureService.EXTRA_DATA, data)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service) else startService(service)
+                Toast.makeText(this, "Captura autorizada. A notificação permite parar.", Toast.LENGTH_LONG).show()
+                web.evaluateJavascript("captureStatus('Captura da tela ativa. Próxima etapa: reconhecer o tabuleiro.');", null)
+            } else {
+                web.evaluateJavascript("captureStatus('Permissão de captura cancelada.');", null)
+            }
+        }
     }
 
     @Deprecated("Deprecated in Android")
