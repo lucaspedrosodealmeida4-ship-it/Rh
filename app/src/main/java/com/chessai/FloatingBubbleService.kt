@@ -1,11 +1,14 @@
 package com.chessai
 
 import android.app.Service
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -20,6 +23,9 @@ class FloatingBubbleService : Service() {
     private var startY = 0
     private var touchX = 0f
     private var touchY = 0f
+    private val handler = Handler(Looper.getMainLooper())
+    private var longPressed = false
+    private val longPressAction = Runnable { longPressed = true; showQuickMenu() }
 
     override fun onCreate() {
         super.onCreate()
@@ -67,21 +73,21 @@ class FloatingBubbleService : Service() {
                         startY = params.y
                         touchX = event.rawX
                         touchY = event.rawY
+                        longPressed = false
+                        handler.postDelayed(longPressAction, 520)
                         return true
                     }
                     MotionEvent.ACTION_MOVE -> {
+                        if (abs(event.rawX - touchX) > dp(8) || abs(event.rawY - touchY) > dp(8)) handler.removeCallbacks(longPressAction)
                         params.x = startX + (event.rawX - touchX).toInt()
                         params.y = startY + (event.rawY - touchY).toInt()
                         windowManager.updateViewLayout(view, params)
                         return true
                     }
                     MotionEvent.ACTION_UP -> {
+                        handler.removeCallbacks(longPressAction)
                         val moved = abs(event.rawX - touchX) > dp(8) || abs(event.rawY - touchY) > dp(8)
-                        if (!moved) {
-                            val launch = Intent(this@FloatingBubbleService, MainActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                            startActivity(launch)
-                        }
+                        if (!moved && !longPressed) openPanel()
                         return true
                     }
                 }
@@ -90,6 +96,32 @@ class FloatingBubbleService : Service() {
         })
         bubble = view
         windowManager.addView(view, params)
+    }
+
+    private fun openPanel() {
+        val launch = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        startActivity(launch)
+    }
+
+    private fun showQuickMenu() {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("♟ Chess AI")
+            .setItems(arrayOf("Abrir painel", "Setas manuais de estudo", "Desativar bolinha")) { _, which ->
+                when (which) {
+                    0, 1 -> openPanel()
+                    2 -> stopSelf()
+                }
+            }
+            .setNegativeButton("Fechar", null)
+            .create()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        }
+        dialog.show()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
