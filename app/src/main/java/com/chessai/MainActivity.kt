@@ -3,6 +3,9 @@ package com.chessai
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import org.json.JSONArray
+import org.json.JSONObject
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
@@ -62,6 +65,37 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun hasOverlayPermission(): Boolean = Settings.canDrawOverlays(this@MainActivity)
+
+        @JavascriptInterface
+        fun getInstalledApps(): String {
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val apps = if (Build.VERSION.SDK_INT >= 33) {
+                packageManager.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.queryIntentActivities(launcher, 0)
+            }
+            val result = JSONArray()
+            apps.sortedBy { it.loadLabel(packageManager).toString().lowercase() }.forEach { info ->
+                val item = JSONObject()
+                item.put("name", info.loadLabel(packageManager).toString())
+                item.put("package", info.activityInfo.packageName)
+                result.put(item)
+            }
+            return result.toString()
+        }
+
+        @JavascriptInterface
+        fun openInstalledApp(packageName: String): Boolean {
+            return try {
+                val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return false
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launch)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
 
         @JavascriptInterface
         fun requestScreenCapture(): String {
