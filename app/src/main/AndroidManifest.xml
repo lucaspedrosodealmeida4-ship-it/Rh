@@ -8,7 +8,8 @@
 
     <application
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:label="Chess AI">
+        android:label="Chess AI"
+        android:icon="@drawable/ic_chess_ai">
         <activity
             android:name=".MainActivity"
             android:exported="true">
