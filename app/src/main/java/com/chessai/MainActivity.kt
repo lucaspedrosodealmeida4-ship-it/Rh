@@ -1,13 +1,13 @@
 package com.chessai
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.appcompat.app.AppCompatActivity
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -15,6 +15,7 @@ class MainActivity : AppCompatActivity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.allowFileAccess = true
+        web.settings.allowContentAccess = true
         web.webViewClient = WebViewClient()
         web.webChromeClient = WebChromeClient()
         setContentView(web)
@@ -23,8 +24,8 @@ class MainActivity : AppCompatActivity() {
 
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
-        val web = (window.decorView.findViewById(android.R.id.content) as? android.view.ViewGroup)
-        val child = web?.getChildAt(0) as? WebView
-        if (child?.canGoBack() == true) child.goBack() else super.onBackPressed()
+        val root = findViewById<android.view.ViewGroup>(android.R.id.content)
+        val web = root.getChildAt(0) as? WebView
+        if (web?.canGoBack() == true) web.goBack() else super.onBackPressed()
     }
 }
